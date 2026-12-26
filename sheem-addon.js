@@ -1,34 +1,22 @@
 const TARGET = 'https://rezenonance.onrender.com/c';
 
-const CORS = {
-	'Access-Control-Allow-Origin': '*',
-	'Access-Control-Allow-Methods': 'GET, OPTIONS',
-	'Access-Control-Allow-Headers': '*',
-};
+export default async function handler(req, res) {
+	res.setHeader('Access-Control-Allow-Origin', '*');
+	res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+	res.setHeader('Access-Control-Allow-Headers', '*');
 
-export default {
-	async fetch(request) {
-		if (request.method === 'OPTIONS') {
-			return new Response(null, { status: 204, headers: CORS });
-		}
+	if (req.method === 'OPTIONS') {
+		return res.status(204).end();
+	}
 
-		const url = new URL(request.url);
-		const upstreamUrl = `${TARGET}${url.pathname}${url.search}`;
+	try {
+		const upstream = await fetch(`${TARGET}${req.url}`);
+		const contentType = upstream.headers.get('content-type') || 'application/json';
+		const body = Buffer.from(await upstream.arrayBuffer());
 
-		try {
-			const upstream = await fetch(upstreamUrl);
-			const headers = new Headers(CORS);
-			headers.set('Content-Type', upstream.headers.get('content-type') || 'application/json');
-
-			return new Response(upstream.body, {
-				status: upstream.status,
-				headers,
-			});
-		} catch {
-			return new Response(JSON.stringify({ error: 'Upstream failed' }), {
-				status: 502,
-				headers: { ...CORS, 'Content-Type': 'application/json' },
-			});
-		}
-	},
-};
+		res.setHeader('Content-Type', contentType);
+		return res.status(upstream.status).send(body);
+	} catch {
+		return res.status(502).json({ error: 'Upstream failed' });
+	}
+}
